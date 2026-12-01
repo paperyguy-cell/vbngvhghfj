@@ -1,45 +1,55 @@
 #pragma once
 #include "Core/Module.hpp"
+#include <array>
 #include <functional>
 #include <imgui.h>
 #include <string>
 
 namespace mh {
 
-// ---- UI state ---------------------------------------------------------------------------------
+// ---- UI state (persisted in config.json) -------------------------------------------------------
 inline float accent[3] = {0.231f, 0.510f, 0.965f}; // #3B82F6, user-customisable
 inline bool  menuOpen = false;
 inline int   menuKey = ImGuiKey_Tab;               // F1 always works as an alias
-inline std::string layoutIni;                      // ImGui window layout, persisted in config.json
+inline bool  showPlanned = false;                  // show roadmap entries that are not implemented yet
+inline std::array<bool, kWinCount> winCollapsed{};
+inline std::array<std::array<float, 2>, kWinCount> winPos = [] {
+    std::array<std::array<float, 2>, kWinCount> a{};
+    for (auto& p : a) p = {-1.f, -1.f}; // -1 = use the default layout
+    return a;
+}();
 
-// Top-left corner space reserved for the cheat indicator; HUD labels (Step 3) start below it.
+// Top-left corner space reserved for the cheat indicator; HUD labels start below it.
 inline constexpr float kIndicatorReserve = 22.f;
 
-// ---- Run state --------------------------------------------------------------------------------
-// Later steps append their own fields here (noclip counters, replay state, ...).
+// ---- Run state ----------------------------------------------------------------------------------
 struct RunState {
-    bool tripped = false; // a gameplay-altering cheat was active during the current attempt
+    bool tripped = false;     // a gameplay-altering cheat was active during the current attempt
+    // noclip
+    uint64_t frames = 0, hitFrames = 0;
+    int  noclipDeaths = 0;
+    bool frameHit = false, prevHit = false;
+    float flash = 0.f;
+    bool forceKill = false;   // lets Suicide / Auto Kill bypass the noclip filter
+    float accuracy() const { return frames ? 100.f * (1.f - float(hitFrames) / float(frames)) : 100.f; }
 };
 inline RunState run;
 
-// ---- Hotkey edges -----------------------------------------------------------------------------
-// Polled once per ImGui frame (menu closed, in a level, not typing). Gameplay hooks consume them
-// with take(); stale edges are cleared at the start of the next poll.
+// ---- Hotkey edges -------------------------------------------------------------------------------
 struct HotkeyEdges {
     bool suicide = false, step = false, spPrev = false, spNext = false;
 };
 inline HotkeyEdges hk;
 inline bool take(bool& flag) { bool v = flag; flag = false; return v; }
 
-// ---- Safe Mode / cheat classification (SafeMode.cpp) --------------------------------------------
-Cheat activeLevel();      // worst class among currently enabled modules
-Cheat displayLevel();     // what the indicator shows (latched Red once tripped this attempt)
-void  tickCheats();       // call every PlayLayer frame
-void  markCheated();      // one-shot cheats (Instant Complete, ...) call this
-bool  blockSaves();       // Force Safe Mode, or Auto Safe Mode with a tripped attempt
+// ---- Safe Mode / cheat classification (SafeMode.cpp) ---------------------------------------------
+Cheat activeLevel();
+Cheat displayLevel();
+void  tickCheats();
+void  markCheated();
+bool  blockSaves();
 
-// ---- UI extension point -----------------------------------------------------------------------
-// Feature files append widgets inside a window (e.g. Replay Save/Load buttons, timeline).
+// ---- UI extension point -------------------------------------------------------------------------
 using ExtraDraw = std::function<void()>;
 void addWindowExtra(Win w, ExtraDraw draw);
 
