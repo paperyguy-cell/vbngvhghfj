@@ -1,5 +1,6 @@
 #pragma once
 #include <Geode/Geode.hpp>
+#include <initializer_list>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -10,14 +11,20 @@ namespace mh {
 
 // Green = None, Yellow = Cosmetic (Safe Mode still valid), Red = Gameplay (trips Auto Safe Mode)
 enum class Cheat : uint8_t { None = 0, Cosmetic = 1, Gameplay = 2 };
-enum class Win : uint8_t { Bypass, Player, Visuals, Labels, Creator, Replay, COUNT };
+enum class Win : uint8_t { Bypass, Player, Visuals, Labels, Creator, Replay, Universal, COUNT };
+inline constexpr size_t kWinCount = static_cast<size_t>(Win::COUNT);
+
+// Planned = listed on the roadmap, not implemented (hidden unless "Show planned" is on).
+// Beta    = implemented, not yet verified in-game.
+// Ready   = implemented and verified.
+enum class Status : uint8_t { Planned, Beta, Ready };
 
 struct Option {
     enum class Kind : uint8_t { Float, Int, Bool, Choice, Key };
     std::string key, label;
     Kind kind = Kind::Float;
-    float value = 0.f, min = 0.f, max = 1.f; // Choice: value = index. Key: value = ImGuiKey (0 = unbound)
-    std::string fmt = "%.2f";                // printf fmt for sliders (Int uses %d)
+    float value = 0.f, min = 0.f, max = 1.f; // Choice: index. Key: ImGuiKey (0 = unbound)
+    std::string fmt = "%.2f";
     bool log = false;
     std::vector<std::string> choices;
 };
@@ -47,13 +54,15 @@ struct Module {
     std::string id, name, tip;
     Win win{};
     Cheat cheat = Cheat::None;
+    Status status = Status::Planned;
     bool enabled = false;
     std::vector<Option> opts;
 
-    // UI-only state
+    // UI-only animation state
     bool expanded = false;
-    float anim = 0.f;
+    float anim = 0.f, onAnim = 0.f, hovAnim = 0.f;
 
+    bool usable() const { return status != Status::Planned; }
     Option* find(std::string_view k) {
         for (auto& o : opts) if (o.key == k) return &o;
         return nullptr;
@@ -67,17 +76,18 @@ class Registry {
 public:
     static Registry& get();
 
-    Module& at(std::string_view id);                 // logs + returns a dummy on unknown id
+    Module& at(std::string_view id);
     std::vector<std::unique_ptr<Module>>& all() { return m_mods; }
 
-    void build();        // defines every module (once)
-    void load();         // reads <configDir>/config.json
-    void save();         // writes <configDir>/config.json
+    void build();
+    void load();
+    void save();
     void markDirty() { m_dirty = true; }
-    void flushIfDirty(); // throttled to 1 write/second
+    void flushIfDirty();
 
 private:
     Module& add(Win w, std::string id, std::string name, Cheat c, std::string tip, std::vector<Option> opts = {});
+    void markBeta(std::initializer_list<const char*> ids);
 
     std::vector<std::unique_ptr<Module>> m_mods;
     std::unordered_map<std::string, Module*> m_idx;
@@ -87,5 +97,4 @@ private:
 
 } // namespace mh
 
-// Cached lookup, e.g. `if (MH("noclip").enabled) ...` - the hash lookup happens once per call site.
 #define MH(id) ([]() -> ::mh::Module& { static ::mh::Module& m_ = ::mh::Registry::get().at(id); return m_; }())
