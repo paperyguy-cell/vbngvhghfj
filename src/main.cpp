@@ -1,4 +1,5 @@
 #include "Core/Module.hpp"
+#include "Core/State.hpp"
 #include "UI/Menu.hpp"
 #include <Geode/Geode.hpp>
 
@@ -10,4 +11,5 @@ $on_mod(Loaded) {
     mh::Registry::get().build();
     mh::Registry::get().load();
     mh::ui::init();
+    log::info("[MH] loaded with {} modules, menu key = {}", mh::Registry::get().all().size(), mh::menuKey);
 }
