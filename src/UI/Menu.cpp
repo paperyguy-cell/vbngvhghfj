@@ -429,9 +429,8 @@ void init() {
         })
         .draw([] { frame(); });
 
-    // The overlay stays "visible" so hotkeys are polled even while the menu is closed; with no
-    // windows drawn it neither renders anything nor captures input.
-    ImGuiCocos::get().setVisible(true);
+    // The overlay stays visible (default) so hotkeys are polled even while the menu is closed;
+    // with no windows drawn it neither renders anything nor captures input.
 }
 
 } // namespace ui

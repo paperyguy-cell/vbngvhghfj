@@ -15,9 +15,11 @@ if (NOT DEFINED ENV{GEODE_SDK})
 endif()
 add_subdirectory($ENV{GEODE_SDK} ${CMAKE_CURRENT_BINARY_DIR}/geode)
 
-# Dear ImGui bridge for Cocos2d. PIN THIS TO A COMMIT HASH that is known to work with 2.2091:
-# the upstream repo's last push predates Geode v6, so check it (or a fork) builds before relying on it.
-CPMAddPackage("gh:matcool/gd-imgui-cocos#main")
+# Dear ImGui bridge for Cocos2d. matcool's `main` branch does not match current Cocos signatures;
+# this fork's `geode` branch does (needs ImGui 1.92+). Once it builds, pin a commit hash instead of
+# the branch name so the build is reproducible. Fallback: gh:matcool/gd-imgui-cocos#geode
+set(IMGUI_VERSION "v1.92.5")
+CPMAddPackage("gh:meticulousRose/gd-imgui-cocos#geode")
 target_link_libraries(${PROJECT_NAME} imgui-cocos)
 
 setup_geode_mod(${PROJECT_NAME})
