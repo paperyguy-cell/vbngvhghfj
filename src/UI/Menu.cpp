@@ -9,6 +9,10 @@
 #include <cmath>
 #include <cstdio>
 
+#ifdef GEODE_IS_WINDOWS
+#include <Windows.h>
+#endif
+
 using namespace geode::prelude;
 
 namespace mh {
@@ -327,15 +331,35 @@ bool captureBinding() {
     return true;
 }
 
+// Menu toggle: ImGui key events (menu key / F1), plus on Windows a direct Tab/F1 check that does not
+// depend on ImGui receiving key events. Debounced so both paths firing for one press toggles once.
+bool menuTogglePressed() {
+    bool p = ImGui::IsKeyPressed((ImGuiKey)menuKey, false) || ImGui::IsKeyPressed(ImGuiKey_F1, false);
+#ifdef GEODE_IS_WINDOWS
+    static bool prevTab = false, prevF1 = false;
+    bool active = GetActiveWindow() != nullptr; // only while the game window has focus
+    bool tab = active && (GetAsyncKeyState(VK_TAB) & 0x8000) != 0;
+    bool f1 = active && (GetAsyncKeyState(VK_F1) & 0x8000) != 0;
+    p = p || (tab && !prevTab) || (f1 && !prevF1);
+    prevTab = tab;
+    prevF1 = f1;
+#endif
+    static double last = -1.0;
+    double now = ImGui::GetTime();
+    if (p && now - last > 0.25) {
+        last = now;
+        return true;
+    }
+    return false;
+}
+
 void pollInput(ImGuiIO& io) {
     hk = {}; // edges from last frame that nobody consumed are dropped
 
     if (captureBinding()) return;
     if (io.WantTextInput) return;
 
-    if (ImGui::IsKeyPressed((ImGuiKey)menuKey, false) || ImGui::IsKeyPressed(ImGuiKey_F1, false)) {
-        menuOpen = !menuOpen;
-    }
+    if (menuTogglePressed()) menuOpen = !menuOpen;
     if (menuOpen) return;
 
     // Modules with a "toggle" key (e.g. Hide All Labels) flip from anywhere.
@@ -356,9 +380,12 @@ void pollInput(ImGuiIO& io) {
     }
 }
 
-#ifdef GEODE_IS_MOBILE
-// No keyboard on mobile: a small always-available button opens the menu.
-void drawMobileButton() {
+// Small button that opens the menu with the mouse/touch. Always shown on mobile (no keyboard);
+// on desktop it shows outside levels, so the menu is reachable even if hotkeys misbehave.
+void drawOpenButton() {
+#ifndef GEODE_IS_MOBILE
+    if (PlayLayer::get()) return;
+#endif
     ImGui::SetNextWindowPos({8.f, 8.f});
     ImGui::SetNextWindowBgAlpha(0.45f);
     ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize |
@@ -369,11 +396,15 @@ void drawMobileButton() {
     }
     ImGui::End();
 }
-#endif
 
 // ---- per-frame entry ----------------------------------------------------------------------------
 
 void frame() {
+    static bool logged = false;
+    if (!logged) {
+        logged = true;
+        log::info("[MH] ImGui draw callback is running");
+    }
     ImGuiIO& io = ImGui::GetIO();
     pollInput(io);
 
@@ -394,9 +425,7 @@ void frame() {
 
     ImGui::GetStyle().Alpha = 1.f;
     if (g_anim <= 0.001f && !menuOpen) {
-#ifdef GEODE_IS_MOBILE
-        drawMobileButton();
-#endif
+        drawOpenButton();
         return;
     }
 
