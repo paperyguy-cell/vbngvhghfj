@@ -1,0 +1,170 @@
+#include "Core/Module.hpp"
+#include "Core/State.hpp"
+#include <imgui.h>
+
+using namespace geode::prelude;
+
+namespace mh {
+
+Registry& Registry::get() {
+    static Registry r;
+    return r;
+}
+
+Module& Registry::at(std::string_view id) {
+    auto it = m_idx.find(std::string(id));
+    if (it != m_idx.end()) return *it->second;
+    log::error("[MH] unknown module id '{}'", id);
+    static Module dummy;
+    return dummy;
+}
+
+Module& Registry::add(Win w, std::string id, std::string name, Cheat c, std::string tip, std::vector<Option> opts) {
+    auto m = std::make_unique<Module>();
+    m->id = id;
+    m->name = std::move(name);
+    m->tip = std::move(tip);
+    m->win = w;
+    m->cheat = c;
+    m->opts = std::move(opts);
+    m_idx[id] = m.get();
+    m_mods.push_back(std::move(m));
+    return *m_mods.back();
+}
+
+void Registry::build() {
+    if (!m_mods.empty()) return;
+    using W = Win;
+    using C = Cheat;
+
+    // Shared HUD placement options. "Custom" uses Custom X/Y (0-1 of the screen), which the HUD
+    // system updates when the label is dragged.
+    auto hud = [](int corner, float scale = 0.5f) {
+        return std::vector<Option>{
+            optC("corner", "Position", corner, {"Top-Left", "Top-Right", "Bottom-Left", "Bottom-Right", "Custom (drag)"}),
+            optF("scale", "Scale", scale, 0.2f, 1.5f),
+            optF("opacity", "Opacity", 0.8f, 0.1f, 1.f),
+            optF("px", "Custom X", 0.5f, 0.f, 1.f),
+            optF("py", "Custom Y", 0.5f, 0.f, 1.f),
+        };
+    };
+
+    // ===== Bypass =================================================================================
+    add(W::Bypass, "fps_bypass", "FPS Bypass", C::Cosmetic, "Unlock the frame rate (60 to 999+; Ctrl+click the slider to type a higher value).",
+        {optI("fps", "Target FPS", 240, 60, 1000)});
+    add(W::Bypass, "tps_bypass", "Physics / TPS Bypass", C::Gameplay, "Change the physics tick rate (240 default in 2.209).",
+        {optI("tps", "TPS", 240, 60, 2400)});
+    add(W::Bypass, "unlock_all", "Unlock All Icons", C::Cosmetic, "Every icon, colour and trail counts as unlocked.");
+    add(W::Bypass, "practice_music", "Practice Music Hack", C::Cosmetic, "Play the level soundtrack in practice mode.");
+    add(W::Bypass, "auto_safe", "Auto Safe Mode", C::None, "Block stat saving, rewards and percentage saves for any attempt that used a cheat.");
+    add(W::Bypass, "force_safe", "Force Safe Mode", C::None, "Never save progress or stats, cheats or not.");
+    add(W::Bypass, "anti_crash", "Anti-Crash", C::None, "Guard against corrupted or malicious levels crashing the game.");
+    add(W::Bypass, "load_failed", "Load Failed Bypass", C::None, "Bypass failed level / save load checks.");
+    add(W::Bypass, "no_transitions", "No Transitions", C::Cosmetic, "Scene transitions take 0 seconds.");
+    add(W::Bypass, "pause_countdown", "Pause Countdown", C::None, "Count down before gameplay resumes after unpausing.",
+        {optI("secs", "Seconds", 3, 1, 10)});
+    add(W::Bypass, "no_pause_fade", "No Pause Fade", C::Cosmetic, "Remove the fade when opening/closing the pause menu.");
+    add(W::Bypass, "lock_cursor", "Lock Cursor", C::None, "Confine the mouse to the game window during gameplay.");
+    add(W::Bypass, "instant_restart", "Instant Restart", C::Cosmetic, "Skip the death delay.");
+
+    // ===== Player =================================================================================
+    add(W::Player, "noclip", "Noclip", C::Gameplay, "Survive hazards. Tracks accuracy and deaths.");
+    add(W::Player, "noclip_tint", "Noclip Tint", C::Cosmetic, "Flash a red tint while overlapping a lethal hitbox.",
+        {optF("opacity", "Opacity", 0.35f, 0.f, 1.f)});
+    add(W::Player, "noclip_limit", "Noclip Death Limit", C::Gameplay, "Die if noclip accuracy drops below the threshold.",
+        {optF("min", "Min accuracy", 95.f, 0.f, 100.f, "%.1f%%")});
+    add(W::Player, "speedhack", "Speedhack", C::Gameplay, "Global game speed.",
+        {optF("speed", "Speed", 1.f, 0.01f, 50.f, "%.2fx", true)});
+    add(W::Player, "speed_pitch", "Speedhack Audio Pitch", C::Cosmetic, "Scale music pitch with the speedhack.");
+    add(W::Player, "jump_hack", "Jump Hack", C::Gameplay, "Jump in mid-air.");
+    add(W::Player, "instant_complete", "Instant Complete", C::Gameplay, "Complete the level immediately (trips Safe Mode).");
+    add(W::Player, "no_spikes", "No Spikes", C::Gameplay, "Hazards no longer kill.");
+    add(W::Player, "no_solids", "No Solids", C::Gameplay, "Solid blocks no longer kill.");
+    add(W::Player, "suicide", "Suicide Hotkey", C::None, "Kill the player on keypress.",
+        {optK("key", "Key", ImGuiKey_R)});
+    add(W::Player, "auto_kill", "Auto Kill", C::None, "Kill the player at a set percentage.",
+        {optF("pct", "Percent", 50.f, 0.f, 100.f, "%.0f%%")});
+    add(W::Player, "checkpoint_fix", "Checkpoint Fix", C::Cosmetic, "Fix velocity/rotation/physics state when respawning from practice checkpoints.");
+    add(W::Player, "practice_fix", "Practice Bug Fix", C::Cosmetic, "Fix dual-mode and portal state desyncs in practice mode.");
+    add(W::Player, "reverse_input", "Reverse Input", C::Gameplay, "Swap Player 1 / Player 2 inputs in dual mode.");
+    add(W::Player, "dual_clicks", "Dual Clicks", C::Gameplay, "Both click and Up/W/Space trigger inputs in dual mode.");
+    add(W::Player, "auto_clicker", "Auto Clicker", C::Gameplay, "Rapid press/release at a set CPS.",
+        {optI("cps", "CPS", 10, 1, 100)});
+    add(W::Player, "frame_stepper", "Frame Stepper", C::Gameplay, "Freeze physics and advance one tick per keypress.",
+        {optK("step", "Step key", ImGuiKey_C), optK("hold", "Hold-step key", ImGuiKey_V)});
+    add(W::Player, "startpos_switcher", "StartPos Switcher", C::Gameplay, "Cycle through StartPos objects in a level.",
+        {optK("prev", "Previous key", ImGuiKey_Q), optK("next", "Next key", ImGuiKey_E)});
+
+    // ===== Visuals ================================================================================
+    add(W::Visuals, "hitboxes", "Hitbox Viewer", C::Cosmetic, "Colour-coded hitboxes in levels and the editor.",
+        {optF("fill", "Fill opacity", 0.15f, 0.f, 1.f), optF("thick", "Outline", 1.f, 0.5f, 4.f),
+         optB("death_only", "Show on death only", false), optB("hide_player", "Hide player sprite", false)});
+    add(W::Visuals, "trajectory", "Show Trajectory", C::Cosmetic, "Predicted player path (holding and releasing).",
+        {optI("steps", "Ticks ahead", 120, 60, 300), optF("thick", "Thickness", 1.5f, 0.5f, 4.f)});
+    add(W::Visuals, "layout_mode", "Layout Mode", C::Cosmetic, "Strip backgrounds, colours, glow and decoration.");
+    add(W::Visuals, "solid_wave", "Solid Wave Trail", C::Cosmetic, "No fading or tapering on the wave trail.");
+    add(W::Visuals, "no_wave_pulse", "No Wave Pulse", C::Cosmetic, "Wave trail width ignores the music.");
+    add(W::Visuals, "trail_on", "Trail Always On", C::Cosmetic, "Force the motion streak on.");
+    add(W::Visuals, "trail_off", "Trail Always Off", C::Cosmetic, "Force the motion streak off.");
+    add(W::Visuals, "rgb_icons", "RGB Icons", C::Cosmetic, "Cycle player colours through the spectrum.",
+        {optF("speed", "Speed", 0.5f, 0.05f, 5.f), optB("glow", "Include glow", true)});
+    add(W::Visuals, "no_glow", "No Glow", C::Cosmetic, "Disable object and player glow.");
+    add(W::Visuals, "no_death_effect", "No Death Effect", C::Cosmetic, "Skip the explosion on death.");
+    add(W::Visuals, "no_death_x", "No Death X", C::Cosmetic, "Remove the death marker.");
+    add(W::Visuals, "no_respawn_flash", "No Respawn Flash", C::Cosmetic, "Remove the white flash on respawn.");
+    add(W::Visuals, "no_portal_particles", "No Portal Particles", C::Cosmetic, "Hide portal particle emitters.");
+    add(W::Visuals, "no_orb_pulse", "No Orb / Pad Pulses", C::Cosmetic, "Disable pulse animations on rings and pads.");
+    add(W::Visuals, "no_shake", "No Shake Triggers", C::Cosmetic, "Ignore camera shake triggers.");
+    add(W::Visuals, "no_hide_trigger", "No Hide Trigger", C::Cosmetic, "Hide Player triggers do nothing.");
+    add(W::Visuals, "rotation_hack", "Rotation Hack", C::Cosmetic, "Override the visual rotation of the player sprite.",
+        {optC("mode", "Mode", 0, {"Fixed angle", "Spin speed"}), optF("value", "Value", 0.f, -720.f, 720.f, "%.0f")});
+
+    // ===== Labels & HUD ===========================================================================
+    add(W::Labels, "lbl_fps", "FPS Counter", C::None, "Current / target FPS.", hud(0));
+    add(W::Labels, "lbl_cps", "CPS Counter", C::None, "Clicks per second and total clicks this attempt.", hud(0));
+    add(W::Labels, "lbl_attempt", "Attempt Counter", C::None, "Current and total attempts.", hud(0));
+    add(W::Labels, "lbl_best", "Best Run", C::None, "Best run this session, e.g. 42% -> 89%.", hud(0));
+    add(W::Labels, "lbl_noclip", "Noclip Accuracy", C::None, "Live accuracy and death count.", hud(2));
+    add(W::Labels, "lbl_jumps", "Jumps Counter", C::None, "Jumps this attempt.", hud(2));
+    add(W::Labels, "lbl_session", "Session Time", C::None, "Time since GD was launched.", hud(3));
+    {
+        auto o = hud(3);
+        o.push_back(optB("h24", "24-hour clock", false));
+        add(W::Labels, "lbl_clock", "Real-Time Clock", C::None, "System time.", std::move(o));
+    }
+    add(W::Labels, "lbl_level", "Level Info", C::None, "Level name, author and ID.", hud(1));
+    add(W::Labels, "hide_labels", "Hide All Labels", C::None, "Master switch: hide every HUD label instantly.",
+        {optK("toggle", "Toggle key", ImGuiKey_H)});
+    add(W::Labels, "cheat_indicator", "Cheat Indicator", C::None, "Green: legit. Yellow: cosmetic mods. Red: gameplay cheats used this attempt.",
+        {optI("size", "Dot diameter", 8, 4, 24, "%d px"), optB("text", "Show text badge", true)});
+
+    // ===== Creator ================================================================================
+    add(W::Creator, "obj_limit", "Object Limit Bypass", C::None, "Remove the 40,000 / 80,000 object cap.");
+    add(W::Creator, "custom_obj_limit", "Custom Object Limit Bypass", C::None, "Remove the 1,000-object limit for custom objects.");
+    add(W::Creator, "zoom_limit", "Zoom Limit Bypass", C::None, "Unlimited editor zoom.");
+    add(W::Creator, "slider_limit", "Slider Limit Bypass", C::None, "Remove min/max bounds on editor sliders.");
+    add(W::Creator, "copy_hack", "Copy Hack", C::None, "Clone any online level without a password.");
+    add(W::Creator, "verify_hack", "Verify Hack", C::None, "Upload unverified levels.");
+    add(W::Creator, "level_edit", "Level Edit", C::None, "Editor button on any downloaded level.");
+    add(W::Creator, "free_scroll", "Free Scroll", C::None, "Remove camera bounds when panning in the editor.");
+    add(W::Creator, "smooth_editor_trail", "Smooth Editor Trail", C::Cosmetic, "High-resolution playtest trail in the editor.");
+    add(W::Creator, "default_song", "Default Song Bypass", C::None, "Use all main level songs in custom levels.");
+
+    // ===== Replay & Recorder ======================================================================
+    add(W::Replay, "replay_record", "Record Macro", C::Cosmetic, "Record inputs and player state every physics tick.",
+        {optC("format", "Save format", 0, {".gdr", ".json"})});
+    add(W::Replay, "replay_play", "Play Macro", C::Gameplay, "Play back the loaded macro.",
+        {optF("speed", "Playback speed", 1.f, 0.1f, 2.f, "%.2fx")});
+    add(W::Replay, "replay_append", "Append From Checkpoint", C::Cosmetic, "Resume recording from the current practice checkpoint.");
+    add(W::Replay, "clickbot", "Clickbot", C::None, "Click / release sounds synced to macro inputs.",
+        {optF("volume", "Volume", 0.8f, 0.f, 1.f), optF("variation", "Pitch variation", 0.05f, 0.f, 0.3f)});
+    add(W::Replay, "video_rec", "Video Recorder", C::Cosmetic, "Render frames straight into FFmpeg at a locked frame rate.",
+        {optC("fps", "Output FPS", 0, {"60", "120", "240"}), optI("bitrate", "Bitrate", 30, 2, 200, "%d Mbps"),
+         optC("codec", "Encoder", 0, {"libx264", "h264_nvenc", "h264_amf"}), optB("audio", "Include audio", true)});
+
+    // Defaults that should be on out of the box.
+    at("auto_safe").enabled = true;
+    at("cheat_indicator").enabled = true;
+}
+
+} // namespace mh
