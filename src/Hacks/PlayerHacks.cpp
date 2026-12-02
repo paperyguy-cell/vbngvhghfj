@@ -114,29 +114,27 @@ class $modify(MHPlayerHacks, PlayLayer) {
         bool smart = MH("smart_checkpoint").enabled, timed = MH("auto_checkpoints").enabled;
         if (!smart && !timed) return;
 
-        auto& f = *m_fields;
-        f.cpTimer += dt;
+        m_fields->cpTimer += dt;
         float x = m_player1->getPositionX();
-        if (x < f.lastCpX) f.lastCpX = x; // respawned or restarted behind the last checkpoint
+        if (x < m_fields->lastCpX) m_fields->lastCpX = x; // respawned or restarted behind the last checkpoint
 
-        bool due = (smart && x - f.lastCpX >= MH("smart_checkpoint").opt("gap")) ||
-                   (timed && f.cpTimer >= MH("auto_checkpoints").opt("secs"));
+        bool due = (smart && x - m_fields->lastCpX >= MH("smart_checkpoint").opt("gap")) ||
+                   (timed && m_fields->cpTimer >= MH("auto_checkpoints").opt("secs"));
         if (due) {
             this->markCheckpoint();
-            f.lastCpX = x;
-            f.cpTimer = 0.f;
+            m_fields->lastCpX = x;
+            m_fields->cpTimer = 0.f;
         }
     }
 
     void autoClick(float dt) {
         if (!MH("auto_clicker").enabled || !m_player1 || m_player1->m_isDead) return;
-        auto& f = *m_fields;
         float half = 0.5f / std::max(1.f, MH("auto_clicker").opt("cps"));
-        f.clickTimer += dt;
-        if (f.clickTimer < half) return;
-        f.clickTimer -= half;
-        f.clickDown = !f.clickDown;
-        if (f.clickDown) m_player1->pushButton(PlayerButton::Jump);
+        m_fields->clickTimer += dt;
+        if (m_fields->clickTimer < half) return;
+        m_fields->clickTimer -= half;
+        m_fields->clickDown = !m_fields->clickDown;
+        if (m_fields->clickDown) m_player1->pushButton(PlayerButton::Jump);
         else m_player1->releaseButton(PlayerButton::Jump);
     }
 
