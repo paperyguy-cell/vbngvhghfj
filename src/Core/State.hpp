@@ -1,6 +1,7 @@
 #pragma once
 #include "Core/Module.hpp"
 #include <array>
+#include <deque>
 #include <functional>
 #include <imgui.h>
 #include <string>
@@ -31,13 +32,19 @@ struct RunState {
     bool frameHit = false, prevHit = false;
     float flash = 0.f;
     bool forceKill = false;   // lets Suicide / Auto Kill bypass the noclip filter
+    // HUD / stats
+    int   jumps = 0, attemptClicks = 0, sessionAttempts = 0, sessionDeaths = 0;
+    float runFrom = 0.f, bestFrom = 0.f, bestTo = 0.f, attemptTime = 0.f;
+    std::deque<double> clickTimes; // steady-clock seconds of recent clicks (for CPS)
+    float pulse = 0.f;             // click-reactive pulse, 1 -> 0
+    bool  paused = false;
     float accuracy() const { return frames ? 100.f * (1.f - float(hitFrames) / float(frames)) : 100.f; }
 };
 inline RunState run;
 
 // ---- Hotkey edges -------------------------------------------------------------------------------
 struct HotkeyEdges {
-    bool suicide = false, step = false, spPrev = false, spNext = false;
+    bool suicide = false, step = false, spPrev = false, spNext = false, restart = false;
 };
 inline HotkeyEdges hk;
 inline bool take(bool& flag) { bool v = flag; flag = false; return v; }

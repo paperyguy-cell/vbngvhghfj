@@ -52,6 +52,7 @@ constexpr WinDef kWins[] = {
     {Win::Creator,   "Creator"},
     {Win::Replay,    "Replay & Recorder"},
     {Win::Universal, "Universal"},
+    {Win::Advanced,  "2.2 & Advanced"},
 };
 constexpr size_t kWinDefs = sizeof(kWins) / sizeof(kWins[0]);
 
@@ -524,6 +525,7 @@ void pollInput(ImGuiIO& io) {
     }
 
     if (!PlayLayer::get()) return;
+    if (MH("quick_restart").enabled && pressed(MH("quick_restart"), "key")) hk.restart = true;
     if (MH("suicide").enabled && pressed(MH("suicide"), "key")) hk.suicide = true;
     if (MH("frame_stepper").enabled &&
         (pressed(MH("frame_stepper"), "step") || pressed(MH("frame_stepper"), "hold", true))) hk.step = true;

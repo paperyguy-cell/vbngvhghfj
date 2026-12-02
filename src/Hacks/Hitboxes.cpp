@@ -67,7 +67,12 @@ void drawHitboxes(PlayLayer* pl) {
     for (PlayerObject* p : {pl->m_player1, pl->m_player2}) {
         if (!p) continue;
         CCRect outer = p->getObjectRect();
-        box(node, outer, withAlpha(cyan, fill), cyan, thick);
+        ccColor4F pc = cyan;
+        if (MH("velocity_trail").enabled && MH("velocity_trail").optB("hitbox")) {
+            ccColor3B vc = velocityColor(p);
+            pc = {vc.r / 255.f, vc.g / 255.f, vc.b / 255.f, 1.f};
+        }
+        box(node, outer, withAlpha(pc, fill), pc, thick);
         // Approximation of the smaller hazard-checking box (a quarter of the outer size).
         CCRect inner(outer.getMidX() - outer.size.width * 0.125f, outer.getMidY() - outer.size.height * 0.125f,
                      outer.size.width * 0.25f, outer.size.height * 0.25f);

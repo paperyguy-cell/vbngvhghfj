@@ -11,7 +11,7 @@ namespace mh {
 
 // Green = None, Yellow = Cosmetic (Safe Mode still valid), Red = Gameplay (trips Auto Safe Mode)
 enum class Cheat : uint8_t { None = 0, Cosmetic = 1, Gameplay = 2 };
-enum class Win : uint8_t { Bypass, Player, Visuals, Labels, Creator, Replay, Universal, COUNT };
+enum class Win : uint8_t { Bypass, Player, Visuals, Labels, Creator, Replay, Universal, Advanced, COUNT };
 inline constexpr size_t kWinCount = static_cast<size_t>(Win::COUNT);
 
 // Planned = listed on the roadmap, not implemented (hidden unless "Show planned" is on).

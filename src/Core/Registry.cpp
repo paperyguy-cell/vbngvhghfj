@@ -195,6 +195,51 @@ void Registry::build() {
     add(W::Universal, "transparent_lists", "Transparent Lists", C::Cosmetic, "See-through level and menu lists.");
     add(W::Universal, "no_rotation", "No Screen Rotation", C::Cosmetic, "Ignore rotation effects on menus.");
 
+
+    // ===== Added: Player ==========================================================================
+    add(W::Player, "smart_checkpoint", "Smart Auto-Checkpoint", C::Cosmetic, "In practice mode, drop a checkpoint every N units of travel. (Portal-based triggering is planned.)", {optF("gap", "Gap distance", 300.f, 60.f, 2000.f, "%.0f u")});
+    add(W::Player, "auto_slowdown", "Auto-Slowdown Zone", C::Gameplay, "Slow the game inside a percentage range, then restore normal speed.", {optF("speed", "Speed", 0.5f, 0.1f, 1.f, "%.2fx"), optF("start", "Start", 0.f, 0.f, 100.f, "%.0f%%"), optF("end", "End", 100.f, 0.f, 100.f, "%.0f%%")});
+    add(W::Player, "input_debounce", "Input Debounce Filter", C::Gameplay, "Ignore a second click that arrives within a few milliseconds (worn mouse switches).", {optI("ms", "Window", 8, 1, 50, "%d ms")});
+    add(W::Player, "quick_restart", "Quick Restart Hotkey", C::None, "Restart the attempt on keypress.", {optK("key", "Key", ImGuiKey_F5)});
+
+    // ===== Added: 2.2 & Advanced ==================================================================
+    add(W::Advanced, "shader_kill", "2.2 Shader Killswitch", C::Cosmetic, "Disable individual 2.2 post-processing shaders without removing level decoration.",
+        {optB("chromatic", "Chromatic Aberration", true), optB("glitch", "Glitch", true), optB("pixelate", "Pixelate", true), optB("bulge", "Bulge", true), optB("radial", "Radial Blur", true)});
+    add(W::Advanced, "free_camera", "Free Camera & Zoom", C::Cosmetic, "Override the camera zoom and pan. Zooming out can reveal unloaded edges.",
+        {optF("zoom", "Zoom", 1.f, 0.2f, 3.f, "%.2fx"), optF("panx", "Pan X", 0.f, -600.f, 600.f, "%.0f"), optF("pany", "Pan Y", 0.f, -600.f, 600.f, "%.0f")});
+    add(W::Advanced, "death_heatmap", "Death Heatmap Overlay", C::Cosmetic, "Logs where you die in each level and draws translucent heat dots.",
+        {optF("radius", "Dot radius", 18.f, 6.f, 60.f, "%.0f"), optF("opacity", "Opacity", 0.12f, 0.02f, 0.5f)});
+    add(W::Advanced, "velocity_trail", "Velocity-Reactive Trail", C::Cosmetic, "Shift player and trail colours from blue (falling) to red (rising) with vertical speed.",
+        {optF("sens", "Sensitivity", 1.f, 0.2f, 3.f), optB("hitbox", "Tint player hitbox", true)});
+    add(W::Advanced, "click_pulse", "Click-Reactive Pulse", C::Cosmetic, "Flash the player on every click.", {optF("strength", "Strength", 0.6f, 0.1f, 1.f), optF("decay", "Decay", 4.f, 1.f, 12.f)});
+    add(W::Advanced, "session_stats", "Session Stats Panel", C::None, "Floating panel with attempts, deaths, best run and time per level.");
+    add(W::Advanced, "focus_mode", "Focus Mode", C::Cosmetic, "Dim and hide UI chrome during gameplay.");
+    add(W::Advanced, "screenshot_best", "Screenshot On New Best", C::None, "Save an image when you beat your best percentage.");
+    add(W::Advanced, "profiles", "Config Profiles", C::None, "Save and switch between named hack setups.");
+    add(W::Advanced, "percent_splits", "Percent Splits", C::None, "Track your best time at chosen checkpoints in a level.");
+
+    // ===== Added: Labels ==========================================================================
+    add(W::Labels, "input_timing", "Input Timing Bar", C::None, "Bar showing how early or late each click was relative to the nearest hazard or orb.");
+    add(W::Labels, "fmod_eq", "FMOD Audio Equalizer", C::None, "16-bar live frequency visualiser from the game's audio.");
+    add(W::Labels, "stream_mode", "Stream / Privacy Mode", C::None, "Hide your username and level IDs on screen. Labels are masked as screens open and restore when the screen reloads.");
+
+    // ===== Added: Creator =========================================================================
+    add(W::Creator, "group_overlay", "Live Group-ID Overlay", C::None, "Show which group IDs are active while playtesting in the editor.");
+    add(W::Creator, "frac_snap", "Fractional Grid Snap", C::None, "Sub-grid steps of 1/3, 1/6 or 1/12 of a grid square.", {optC("div", "Step", 0, {"1/3", "1/6", "1/12"})});
+    add(W::Creator, "deco_strip", "One-Click Deco Stripper", C::None, "Adds a button that removes every decoration object in the open editor level. No undo, so back up first.");
+
+    // ===== Added: Replay & Recorder ===============================================================
+    add(W::Replay, "ghost_race", "Ghost Race Mode", C::Cosmetic, "Race a ghost player driven by a second macro file.", {optF("opacity", "Ghost opacity", 0.4f, 0.1f, 1.f)});
+    add(W::Replay, "humanizer", "Macro Humanizer", C::Gameplay, "Add random timing jitter to macro playback.", {optF("jitter", "Jitter", 2.f, 1.f, 5.f, "%.1f ms")});
+    add(W::Replay, "backup_manager", "Auto-Save Backup Manager", C::None, "Copy your save files into a rotating set of backups on a timer.", {optI("mins", "Every", 10, 1, 120, "%d min"), optI("slots", "Backups kept", 10, 2, 50)});
+
+    markBeta({"lbl_fps", "lbl_cps", "lbl_attempt", "lbl_best", "lbl_noclip", "lbl_jumps", "lbl_session", "lbl_clock",
+              "lbl_level", "lbl_progress", "lbl_deaths", "lbl_run_from", "lbl_attempt_time", "hide_labels",
+              "pause_countdown", "retry_delay", "lock_cursor", "auto_clicker", "auto_practice", "auto_checkpoints",
+              "smart_checkpoint", "auto_slowdown", "input_debounce", "quick_restart", "rgb_icons",
+              "free_camera", "death_heatmap", "velocity_trail", "click_pulse", "stream_mode", "deco_strip",
+              "backup_manager", "mute_unfocused", "unfocused_fps", "auto_save"});
+
     markBeta({"fps_bypass", "unlock_all", "practice_music", "auto_safe", "force_safe", "instant_restart",
               "noclip", "noclip_tint", "noclip_limit", "speedhack", "speed_pitch", "jump_hack", "instant_complete",
               "no_spikes", "no_solids", "suicide", "auto_kill",
